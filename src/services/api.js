@@ -3,9 +3,14 @@
  * Interfaces directly with the Node.js / Express backend
  */
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const API_BASE_URL =
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.DEV ? 'http://localhost:5000/api' : '');
 
 async function request(endpoint, options = {}) {
+  if (!API_BASE_URL) {
+    throw new Error('Cloud backend is not configured for this deployment. Changes are saved locally.');
+  }
   const token = localStorage.getItem('ada_token');
 
   const headers = {
