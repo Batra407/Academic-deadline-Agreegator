@@ -1,0 +1,200 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id                     String                  @id @default(uuid())
+  name                   String
+  email                  String                  @unique
+  passwordHash           String
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt
+
+  courses                Course[]
+  tasks                  AcademicTask[]
+  projects               Project[]
+  goals                  Goal[]
+  notifications          Notification[]
+  reminders              Reminder[]
+  focusSessions          FocusSession[]
+  notificationPreference NotificationPreference?
+
+  @@map("users")
+}
+
+model NotificationPreference {
+  id                          String   @id @default(uuid())
+  userId                      String   @unique
+  eventRemindersEnabled       Boolean  @default(true)
+  deadlineRemindersEnabled    Boolean  @default(true)
+  timerAlertsEnabled          Boolean  @default(true)
+  browserNotificationsEnabled Boolean  @default(false)
+  soundEnabled                Boolean  @default(true)
+  defaultEventReminder        String   @default("10_minutes_before") // "at_time", "5_minutes_before", "10_minutes_before", "15_minutes_before", "30_minutes_before", "1_hour_before", "1_day_before"
+  defaultDeadlineReminder     String   @default("1_day_before")
+  createdAt                   DateTime @default(now())
+  updatedAt                   DateTime @updatedAt
+
+  user                        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_preferences")
+}
+
+model Course {
+  id          String         @id @default(uuid())
+  userId      String
+  courseName  String
+  courseCode  String
+  instructor  String?
+  semester    String         @default("Fall 2026")
+  color       String         @default("#D6A744")
+  description String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks       AcademicTask[]
+  projects    Project[]
+
+  @@index([userId])
+  @@map("courses")
+}
+
+model AcademicTask {
+  id             String         @id @default(uuid())
+  userId         String
+  courseId       String?
+  title          String
+  description    String?
+  taskType       String         @default("Assignment") // Assignment, Lab, Quiz, Examination, Project, Study Session, Lecture, Personal Task, Other
+  priority       String         @default("Medium") // Low, Medium, High, Critical
+  status         String         @default("Not Started") // Not Started, In Progress, Completed
+  startDate      DateTime?
+  deadline       DateTime
+  startTime      String?        // e.g. "09:00"
+  endTime        String?        // e.g. "11:00"
+  reminderOption String?        @default("10_minutes_before") // "none", "at_time", "5_minutes_before", "10_minutes_before", "15_minutes_before", "30_minutes_before", "1_hour_before", "1_day_before"
+  estimatedHours Float          @default(1.0)
+  weightage      Float          @default(0.0)
+  actualHours    Float          @default(0.0)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course         Course?        @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  focusSessions  FocusSession[]
+  notifications  Notification[]
+  reminders      Reminder[]
+
+  @@index([userId])
+  @@index([courseId])
+  @@index([deadline])
+  @@index([status])
+  @@map("academic_tasks")
+}
+
+model Project {
+  id          String    @id @default(uuid())
+  userId      String
+  courseId    String?
+  projectName String
+  description String?
+  startDate   DateTime?
+  deadline    DateTime?
+  priority    String    @default("Medium") // Low, Medium, High, Critical
+  status      String    @default("In Progress") // Not Started, In Progress, Completed
+  progress    Int       @default(0) // 0 to 100
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course      Course?   @relation(fields: [courseId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([courseId])
+  @@map("projects")
+}
+
+model Goal {
+  id          String    @id @default(uuid())
+  userId      String
+  title       String
+  description String?
+  targetDate  DateTime?
+  progress    Int       @default(0) // 0 to 100
+  status      String    @default("In Progress") // Not Started, In Progress, Completed
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("goals")
+}
+
+model Reminder {
+  id           String        @id @default(uuid())
+  userId       String
+  taskId       String?
+  scheduledAt  DateTime
+  reminderType String        @default("10_minutes_before")
+  status       String        @default("pending") // "pending", "sent", "cancelled"
+  sentAt       DateTime?
+  createdAt    DateTime      @default(now())
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  task         AcademicTask? @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([taskId])
+  @@index([scheduledAt])
+  @@index([status])
+  @@map("reminders")
+}
+
+model Notification {
+  id             String        @id @default(uuid())
+  userId         String
+  taskId         String?
+  title          String        @default("Notification")
+  message        String
+  type           String        @default("system") // "event_reminder", "deadline_reminder", "overdue_task", "timer_completed", "goal_reminder", "system"
+  relatedTaskId  String?
+  relatedEventId String?
+  scheduledAt    DateTime?
+  isRead         Boolean       @default(false)
+  createdAt      DateTime      @default(now())
+
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  task           AcademicTask? @relation(fields: [taskId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([isRead])
+  @@index([type])
+  @@map("notifications")
+}
+
+model FocusSession {
+  id              String        @id @default(uuid())
+  userId          String
+  taskId          String?
+  startTime       DateTime      @default(now())
+  endTime         DateTime?
+  plannedDuration Int           @default(1500) // Duration in seconds (e.g. 1500 = 25m)
+  actualDuration  Int           @default(0) // Duration focused in seconds
+  pausedDuration  Int           @default(0) // Total paused duration in seconds
+  status          String        @default("Active") // "Active", "Paused", "Completed", "Cancelled"
+  createdAt       DateTime      @default(now())
+
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  task            AcademicTask? @relation(fields: [taskId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([taskId])
+  @@map("focus_sessions")
+}
